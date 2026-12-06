@@ -708,6 +708,10 @@ function update(dt){
     }
   }
   const frozen = G.state!=="play";
+  /* مساعد الخمول: لو اللاعب اللي معاه الكرة (لاعب المستخدم) واقف من غير أي إدخال أكتر من ٣.٥ ثانية،
+     بيمرر تلقائيًا لأقرب زميل — عشان اللعب ميتعطلش أبدًا بعد ضربة البداية أو لو المستخدم ساب الجهاز */
+  G.idleT=(G.idleT||0)+dt;
+  if(G.state==="play" && G.ctrl && G.ball.owner===G.ctrl && G.idleT>3.5){ G.idleT=0; doPass(G.ctrl, false); }
   /* ترتيب اللاعبين حسب القرب من الكرة (يستخدمه الذكاء الاصطناعي كل إطار) */
   G.rank={0:[],1:[]};
   [0,1].forEach(s=>{ G.rank[s]=G.players.filter(p=>p.side===s)
@@ -1224,6 +1228,8 @@ function pollInput(){
   if(joy.active){ x=joy.x; y=joy.y; }
   const m=Math.hypot(x,y); if(m>1){ x/=m; y/=m; }
   INPUT.x=x; INPUT.y=y;
+  /* أي إدخال حقيقي بيصفّر عدّاد الخمول (بيستخدمه مساعد الخمول تحت) */
+  if(m>0.12 || btnState.pass || btnState.sprint || keys["j"] || keys["k"] || keys["l"] || keys[" "]) G.idleT=0;
   INPUT.sprint = !!(keys["shift"]||keys["i"]||btnState.sprint);
   INPUT.pressure = !!btnState.pass;
 }
@@ -1253,7 +1259,11 @@ function sprintTap(){
   lastSprintTap=now;
 }
 window.addEventListener("keydown", e=>{
-  const k=e.key.toLowerCase();
+  let k=e.key.toLowerCase();
+  /* بديل e.code عشان تخطيطات الكيبورد المختلفة (عربي/إنجليزي) متكسرش التحكم */
+  if(e.code && e.code.indexOf("Key")===0) k=e.code.slice(3).toLowerCase();
+  else if(e.code && e.code.indexOf("Arrow")===0) k=e.code.toLowerCase();
+  else if(e.code==="Space") k=" ";
   if(G.on && ["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k)) e.preventDefault();
   keys[k]=true;
   if(!G.on || G.paused) return;
@@ -1264,7 +1274,11 @@ window.addEventListener("keydown", e=>{
   else if(k==="i" && !e.repeat) sprintTap();
 });
 window.addEventListener("keyup", e=>{
-  const k=e.key.toLowerCase(); keys[k]=false;
+  let k=e.key.toLowerCase();
+  if(e.code && e.code.indexOf("Key")===0) k=e.code.slice(3).toLowerCase();
+  else if(e.code && e.code.indexOf("Arrow")===0) k=e.code.toLowerCase();
+  else if(e.code==="Space") k=" ";
+  keys[k]=false;
   if(k==="l") endCharge();
 });
 /* عصا التحكم الافتراضية */
